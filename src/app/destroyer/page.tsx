@@ -901,7 +901,7 @@ export default function DestroyerAdminPage() {
                 <input
                   type="email"
                   required
-                  placeholder="admin@emeraldacres.com"
+                  placeholder="Enter administrator email"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   className="block w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 focus:border-emerald-600 focus:outline-hidden"

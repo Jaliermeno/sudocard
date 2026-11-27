@@ -4,8 +4,8 @@ import { cookies } from "next/headers";
 export const ADMIN_COOKIE_NAME = "destroyer_admin_session";
 
 function getExpectedCredentials() {
-  const email = (process.env.ADMIN_EMAIL || "admin@emeraldacres.com").trim();
-  const password = (process.env.ADMIN_PASSWORD || "Destroyer@2026").trim();
+  const email = (process.env.ADMIN_EMAIL || "").trim();
+  const password = (process.env.ADMIN_PASSWORD || "").trim();
   return { email, password };
 }
 
@@ -22,6 +22,7 @@ export function verifyAdminCredentials(
   inputPassword: string
 ): boolean {
   const { email, password } = getExpectedCredentials();
+  if (!email || !password) return false;
   return (
     inputEmail.trim().toLowerCase() === email.toLowerCase() &&
     inputPassword === password
