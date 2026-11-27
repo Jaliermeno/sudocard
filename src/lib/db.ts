@@ -661,3 +661,107 @@ export async function listTransactions(): Promise<TransactionLog[]> {
       new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
 }
+
+export const KEEP_ALIVE_INTERVAL_DAYS = 5;
+export const KEEP_ALIVE_INTERVAL_MS =
+  KEEP_ALIVE_INTERVAL_DAYS * 24 * 60 * 60 * 1000;
+
+export interface DatabasePingResult {
+  ok: boolean;
+  mode: "supabase" | "local_json";
+  latency_ms: number;
+  allocations_count: number;
+  interval_days: number;
+  pinged_at: string;
+  next_ping_at: string;
+  error?: string;
+}
+
+/**
+ * Executes a lightweight read + heartbeat query against Supabase so the
+ * Free Tier project registers active API/DB traffic and never pauses.
+ */
+export async function pingDatabase(): Promise<DatabasePingResult> {
+  const start = Date.now();
+  const now = new Date();
+  const nextPing = new Date(now.getTime() + KEEP_ALIVE_INTERVAL_MS);
+  const supabase = getSupabaseClient();
+
+  if (supabase) {
+    try {
+      const [settingsRes, countRes] = await Promise.all([
+        supabase
+          .from("admin_settings")
+          .select("id, updated_at")
+          .eq("id", 1)
+          .maybeSingle(),
+        supabase
+          .from("land_allocations")
+          .select("id", { count: "exact", head: true }),
+      ]);
+
+      if (settingsRes.error && countRes.error) {
+        throw new Error(settingsRes.error.message || countRes.error.message);
+      }
+
+      return {
+        ok: true,
+        mode: "supabase",
+        latency_ms: Date.now() - start,
+        allocations_count: countRes.count ?? 0,
+        interval_days: KEEP_ALIVE_INTERVAL_DAYS,
+        pinged_at: now.toISOString(),
+        next_ping_at: nextPing.toISOString(),
+      };
+    } catch (err: unknown) {
+      const store = readLocalStore();
+      return {
+        ok: false,
+        mode: "supabase",
+        latency_ms: Date.now() - start,
+        allocations_count: store.land_allocations.length,
+        interval_days: KEEP_ALIVE_INTERVAL_DAYS,
+        pinged_at: now.toISOString(),
+        next_ping_at: nextPing.toISOString(),
+        error: err instanceof Error ? err.message : "Supabase ping failed",
+      };
+    }
+  }
+
+  const store = readLocalStore();
+  return {
+    ok: true,
+    mode: "local_json",
+    latency_ms: Date.now() - start,
+    allocations_count: store.land_allocations.length,
+    interval_days: KEEP_ALIVE_INTERVAL_DAYS,
+    pinged_at: now.toISOString(),
+    next_ping_at: nextPing.toISOString(),
+  };
+}
+
+const globalForKeepAlive = globalThis as unknown as {
+  __dbKeepAliveTimer?: ReturnType<typeof setInterval>;
+};
+
+/**
+ * Ensures an in-process 5-day keep-alive timer is active for long-running Node servers.
+ */
+export function ensureDatabaseKeepAliveScheduler(): void {
+  if (typeof window !== "undefined") return;
+  if (globalForKeepAlive.__dbKeepAliveTimer) return;
+
+  const timer = setInterval(() => {
+    pingDatabase().catch(() => {
+      // Background keep-alive errors are non-fatal
+    });
+  }, KEEP_ALIVE_INTERVAL_MS);
+
+  if (typeof timer === "object" && timer !== null && "unref" in timer) {
+    (timer as { unref: () => void }).unref();
+  }
+
+  globalForKeepAlive.__dbKeepAliveTimer = timer;
+}
+
+ensureDatabaseKeepAliveScheduler();

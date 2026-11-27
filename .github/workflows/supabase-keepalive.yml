@@ -1,0 +1,29 @@
+name: Supabase 5-Day Keep-Alive Ping
+
+on:
+  schedule:
+    # Runs every 5 days at 00:00 UTC to prevent Supabase Free Tier from pausing
+    - cron: "0 0 */5 * *"
+  workflow_dispatch:
+
+jobs:
+  ping-database:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Application /api/ping or Supabase REST endpoint
+        env:
+          APP_PING_URL: ${{ secrets.APP_PING_URL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -n "$APP_PING_URL" ]; then
+            echo "Pinging application endpoint: $APP_PING_URL"
+            curl -fsSL "$APP_PING_URL"
+          elif [ -n "$NEXT_PUBLIC_SUPABASE_URL" ] && [ -n "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "Pinging Supabase REST API directly..."
+            curl -fsSL "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/admin_settings?select=id&limit=1" \
+              -H "apikey: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${NEXT_PUBLIC_SUPABASE_ANON_KEY}"
+          else
+            echo "Set APP_PING_URL or NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_ANON_KEY in repository secrets."
+          fi
