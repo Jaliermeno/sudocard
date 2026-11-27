@@ -12,6 +12,7 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Compass,
   CreditCard,
@@ -25,11 +26,13 @@ import {
   Mail,
   MapPin,
   Phone,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
   User,
   Wallet,
+  X,
 } from "lucide-react";
 import {
   ActiveTemplateMode,
@@ -54,6 +57,7 @@ import {
   LAND_PURPOSES,
   LAND_ZONES,
   NIGERIA_STATES,
+  NIGERIAN_BANKS,
   TRUSTED_AGENCIES,
 } from "@/lib/land-zones";
 
@@ -139,7 +143,7 @@ function CacGrantApplicationTemplate({
   // 0: Grant Allocation Category (Agro, Tech, Fashion, Creatives) - shows randomized award range
   // 1: Applicant Full Legal Name
   // 2: Bank Name
-  // 3: BankNumber
+  // 3: Account Number
   // 4: Phone Number (SMS reachability for selection alert)
   // 5: State of Residence
   // 6: Monthly Income (with currency symbol)
@@ -150,11 +154,31 @@ function CacGrantApplicationTemplate({
   const [grantCategory, setGrantCategory] = useState<GrantCategoryId | "">("");
   const [applicantFullName, setApplicantFullName] = useState("");
   const [bnName, setBnName] = useState("");
+  const [bankSearch, setBankSearch] = useState("");
+  const [bankDropdownOpen, setBankDropdownOpen] = useState(false);
+  const bankDropdownRef = useRef<HTMLDivElement | null>(null);
   const [bnNumber, setBnNumber] = useState("");
   const [phone, setPhone] = useState("");
   const [stateOfResidence, setStateOfResidence] = useState("");
   const [monthlyIncome, setMonthlyIncome] = useState("");
   const [disclaimerAccepted, setDisclaimerAccepted] = useState(false);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        bankDropdownRef.current &&
+        !bankDropdownRef.current.contains(event.target as Node)
+      ) {
+        setBankDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const filteredBanks = NIGERIAN_BANKS.filter((bank) =>
+    bank.toLowerCase().includes(bankSearch.trim().toLowerCase())
+  );
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -212,7 +236,7 @@ function CacGrantApplicationTemplate({
 
     if (currentStep === 3) {
       if (!bnNumber.trim() || bnNumber.trim().length < 2) {
-        setError("Please enter your Banknumber.");
+        setError("Please enter your Account Number.");
         return;
       }
       goToStep(4);
@@ -271,7 +295,7 @@ function CacGrantApplicationTemplate({
       return;
     }
     if (!bnNumber.trim()) {
-      setError("Please enter your Banknumber.");
+      setError("Please enter your Account Number.");
       return;
     }
     if (!phone.trim() || phone.replace(/\D/g, "").length < 7) {
@@ -451,7 +475,7 @@ function CacGrantApplicationTemplate({
               </h1>
               <p className="text-sm sm:text-base lg:text-lg leading-relaxed text-white/90 mb-6 max-w-2xl">
                 Submit your registered <strong>Bank Name</strong>,{" "}
-                <strong>BankNumber</strong>, and{" "}
+                <strong>Account Number</strong>, and{" "}
                 <strong>Allocation Number</strong> below for official grant
                 verification. Selected applicants will be contacted directly via{" "}
                 <strong>SMS</strong> with their personalized grant processing
@@ -578,7 +602,7 @@ function CacGrantApplicationTemplate({
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">BankNumber:</span>
+                  <span className="text-gray-500">Account Number:</span>
                   <span className="font-mono font-bold text-[#1B7339]">
                     {submittedRecord.bn_number}
                   </span>
@@ -828,7 +852,7 @@ function CacGrantApplicationTemplate({
                     </div>
                   )}
 
-                  {/* STEP 2: Bank NAME */}
+                  {/* STEP 2: Bank NAME (Searchable Dropdown of Nigerian Banks excluding OPay & PalmPay) */}
                   {currentStep === 2 && (
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
@@ -845,42 +869,130 @@ function CacGrantApplicationTemplate({
 
                       <div>
                         <label
-                          htmlFor="bnName"
+                          htmlFor="bnNameSearch"
                           className="block text-xl sm:text-2xl font-bold text-gray-900"
                         >
-                          Enter Bank Name <span className="text-red-600">*</span>
+                          Select Your Bank Name{" "}
+                          <span className="text-red-600">*</span>
                         </label>
                         <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                          Provide your exact Bank Name as registered with the
-                          Corporate Affairs Commission.
+                          Search and select your Nigerian bank for grant
+                          verification and disbursement.
                         </p>
                       </div>
 
-                      <div className="relative pt-2">
-                        <div className="pointer-events-none absolute inset-y-0 left-0 top-2 flex items-center pl-4 text-gray-400">
-                          <Building2 className="h-5 w-5" />
-                        </div>
-                        <input
-                          id="bnName"
-                          type="text"
-                          autoFocus
-                          required
-                          placeholder="Enter Bank Name"
-                          value={bnName}
-                          onChange={(e) => setBnName(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              handleNextQuestion();
-                            }
-                          }}
-                          className="block w-full rounded-2xl border-2 border-gray-300 bg-white py-4 pl-12 pr-4 text-base font-medium text-gray-900 placeholder:text-gray-400 focus:border-[#1B7339] focus:outline-hidden focus:ring-4 focus:ring-[#1B7339]/15"
-                        />
+                      <div className="relative pt-2" ref={bankDropdownRef}>
+                        <button
+                          type="button"
+                          onClick={() => setBankDropdownOpen((prev) => !prev)}
+                          className={`flex w-full items-center justify-between rounded-2xl border-2 bg-white py-4 pl-4 pr-4 text-left text-base font-medium transition cursor-pointer ${
+                            bankDropdownOpen || bnName
+                              ? "border-[#1B7339] ring-4 ring-[#1B7339]/15"
+                              : "border-gray-300 hover:border-gray-400"
+                          }`}
+                        >
+                          <span className="flex items-center gap-3 truncate">
+                            <Building2 className="h-5 w-5 shrink-0 text-[#1B7339]" />
+                            {bnName ? (
+                              <span className="font-bold text-gray-900">
+                                {bnName}
+                              </span>
+                            ) : (
+                              <span className="text-gray-400">
+                                Select or search your bank...
+                              </span>
+                            )}
+                          </span>
+                          <ChevronDown
+                            className={`h-5 w-5 shrink-0 text-gray-500 transition-transform duration-200 ${
+                              bankDropdownOpen ? "rotate-180 text-[#1B7339]" : ""
+                            }`}
+                          />
+                        </button>
+
+                        {bankDropdownOpen && (
+                          <div className="mt-2 rounded-2xl border-2 border-[#1B7339]/30 bg-white shadow-xl overflow-hidden z-30">
+                            <div className="relative border-b border-gray-200 bg-gray-50/80 p-3">
+                              <Search className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                              <input
+                                id="bnNameSearch"
+                                type="text"
+                                autoFocus
+                                placeholder="Type to search Nigerian banks (e.g. GTBank, Access, UBA, Zenith)..."
+                                value={bankSearch}
+                                onChange={(e) => setBankSearch(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    if (filteredBanks.length > 0) {
+                                      setBnName(filteredBanks[0]);
+                                      setBankDropdownOpen(false);
+                                      setError(null);
+                                    }
+                                  }
+                                }}
+                                className="block w-full rounded-xl border border-gray-300 bg-white py-2.5 pl-9 pr-9 text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:border-[#1B7339] focus:outline-hidden"
+                              />
+                              {bankSearch && (
+                                <button
+                                  type="button"
+                                  onClick={() => setBankSearch("")}
+                                  className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="max-h-60 overflow-y-auto divide-y divide-gray-100">
+                              {filteredBanks.length === 0 ? (
+                                <div className="px-4 py-6 text-center text-sm text-gray-500">
+                                  No matching Nigerian bank found for &ldquo;
+                                  {bankSearch}&rdquo;.
+                                </div>
+                              ) : (
+                                filteredBanks.map((bank) => {
+                                  const isSelected = bnName === bank;
+                                  return (
+                                    <button
+                                      key={bank}
+                                      type="button"
+                                      onClick={() => {
+                                        setBnName(bank);
+                                        setBankDropdownOpen(false);
+                                        setError(null);
+                                      }}
+                                      className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold transition cursor-pointer ${
+                                        isSelected
+                                          ? "bg-[#F1FFF8] text-[#1B7339]"
+                                          : "text-gray-800 hover:bg-gray-50"
+                                      }`}
+                                    >
+                                      <span className="flex items-center gap-2.5">
+                                        <Landmark
+                                          className={`h-4 w-4 ${
+                                            isSelected
+                                              ? "text-[#1B7339]"
+                                              : "text-gray-400"
+                                          }`}
+                                        />
+                                        <span>{bank}</span>
+                                      </span>
+                                      {isSelected && (
+                                        <Check className="h-4 w-4 text-[#1B7339]" />
+                                      )}
+                                    </button>
+                                  );
+                                })
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
 
-                  {/* STEP 3: BankNUMBER */}
+                  {/* STEP 3: Account Number */}
                   {currentStep === 3 && (
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
@@ -900,11 +1012,11 @@ function CacGrantApplicationTemplate({
                           htmlFor="bnNumber"
                           className="block text-xl sm:text-2xl font-bold text-gray-900"
                         >
-                          Enter BankNumber{" "}
+                          Enter Account Number{" "}
                           <span className="text-red-600">*</span>
                         </label>
                         <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                          Enter your official Banknumber for verification.
+                          Enter your official Account Number for verification.
                         </p>
                       </div>
 
@@ -1183,7 +1295,7 @@ function CacGrantApplicationTemplate({
                           onClick={() => goToStep(3)}
                           className="flex justify-between rounded-lg bg-white p-2.5 border border-gray-200/80 hover:border-[#1B7339] text-left cursor-pointer"
                         >
-                          <span className="text-gray-500">BankNumber:</span>
+                          <span className="text-gray-500">Account Number:</span>
                           <span className="font-mono font-bold text-[#1B7339]">
                             {bnNumber}
                           </span>
@@ -1242,7 +1354,7 @@ function CacGrantApplicationTemplate({
                             {formatMoney(allocatedAwardAmount, currency)}
                           </strong>{" "}
                           under <strong>Bank Name</strong> ({bnName}),{" "}
-                          <strong>BankNumber</strong> ({bnNumber}),{" "}
+                          <strong>Account Number</strong> ({bnNumber}),{" "}
                           <strong>Assigned Allocation Number</strong> (
                           {allocationNumber}), and <strong>Monthly Income</strong> (
                           {currencySymbol}
@@ -1427,7 +1539,7 @@ function CacGrantApplicationTemplate({
               recognition under Nigerian law, enables you to open corporate bank
               accounts, sign official contracts, and access government grants or
               financial services. It also builds public trust by making your
-              Bank Name and BankNumber verifiable to partners, agencies, and
+              Bank Name and Account Number verifiable to partners, agencies, and
               investors.
             </p>
             <a

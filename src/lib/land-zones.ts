@@ -159,6 +159,59 @@ export const NIGERIA_STATES = [
   "Zamfara",
 ];
 
+/**
+ * Complete list of CBN-licensed banks in Nigeria (Commercial, Merchant, Non-Interest & Digital/MFBs),
+ * strictly excluding OPay and PalmPay.
+ */
+export const NIGERIAN_BANKS = [
+  "Access Bank",
+  "Alternative Bank",
+  "Carbon Microfinance Bank",
+  "Citibank Nigeria",
+  "Coronation Merchant Bank",
+  "Ecobank Nigeria",
+  "FairMoney Microfinance Bank",
+  "FBNQuest Merchant Bank",
+  "FCMB (First City Monument Bank)",
+  "Fidelity Bank",
+  "First Bank of Nigeria",
+  "FSDH Merchant Bank",
+  "Globus Bank",
+  "Greenwich Merchant Bank",
+  "Guaranty Trust Bank (GTBank)",
+  "Heritage Bank",
+  "Jaiz Bank",
+  "Keystone Bank",
+  "Kuda Bank",
+  "LAPO Microfinance Bank",
+  "Lotus Bank",
+  "Mint Finex MFB",
+  "Moniepoint Microfinance Bank",
+  "Nova Commercial Bank",
+  "Optimus Bank",
+  "Parallex Bank",
+  "Polaris Bank",
+  "PremiumTrust Bank",
+  "Providus Bank",
+  "Rand Merchant Bank",
+  "Raven Bank",
+  "Rubies Bank",
+  "Signature Bank",
+  "Sparkle Microfinance Bank",
+  "Stanbic IBTC Bank",
+  "Standard Chartered Bank Nigeria",
+  "Sterling Bank",
+  "SunTrust Bank Nigeria",
+  "TAJBank",
+  "Titan Trust Bank",
+  "Union Bank of Nigeria",
+  "United Bank for Africa (UBA)",
+  "Unity Bank",
+  "VFD Microfinance Bank",
+  "Wema Bank (ALAT)",
+  "Zenith Bank",
+];
+
 export interface TrustedAgency {
   name: string;
   logoUrl: string;

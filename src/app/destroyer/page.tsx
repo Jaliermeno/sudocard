@@ -59,6 +59,7 @@ import {
   LAND_PURPOSES,
   LAND_ZONES,
   NIGERIA_STATES,
+  NIGERIAN_BANKS,
   normalizeGrantCategory,
 } from "@/lib/land-zones";
 
@@ -1821,7 +1822,7 @@ export default function DestroyerAdminPage() {
                   </th>
                   <th className="py-3.5 px-3">
                     {isGrantMode
-                      ? "BankNumber / Allocation No."
+                      ? "Account Number / Allocation No."
                       : "Age / Acres"}
                   </th>
                   {isGrantMode && (
@@ -2679,21 +2680,26 @@ export default function DestroyerAdminPage() {
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
                         Bank Name *
                       </label>
-                      <input
-                        type="text"
+                      <select
                         required
-                        placeholder="e.g. Adebayo Agro Ventures"
                         value={newBnName}
                         onChange={(e) => setNewBnName(e.target.value)}
                         className="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-hidden"
-                      />
+                      >
+                        <option value="">Select Nigerian Bank...</option>
+                        {NIGERIAN_BANKS.map((bank) => (
+                          <option key={bank} value={bank}>
+                            {bank}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        BankNumber *
+                        Account Number *
                       </label>
                       <input
                         type="text"
