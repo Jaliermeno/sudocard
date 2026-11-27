@@ -1,7 +1,5 @@
-/**
- * Netlify Scheduled Function — Runs every 5 days (0 0 */5 * *)
- * Keeps the Supabase Free Tier database active so it never pauses from inactivity.
- */
+// Netlify Scheduled Function — Runs every 5 days
+// Keeps the Supabase Free Tier database active so it never pauses from inactivity.
 export default async function handler() {
   const siteUrl = process.env.URL || process.env.DEPLOY_PRIME_URL;
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
