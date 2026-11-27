@@ -154,3 +154,12 @@ alter table public.transaction_logs enable row level security;
 drop policy if exists "Allow all for service role or anon demo" on public.transaction_logs;
 create policy "Allow all for service role or anon demo" on public.transaction_logs
   for all using (true) with check (true);
+
+-- 4. Grant schema, table, and sequence privileges to Supabase API roles
+grant usage on schema public to postgres, anon, authenticated, service_role;
+grant all privileges on table public.admin_settings to postgres, anon, authenticated, service_role;
+grant all privileges on table public.land_allocations to postgres, anon, authenticated, service_role;
+grant all privileges on table public.transaction_logs to postgres, anon, authenticated, service_role;
+grant all privileges on all sequences in schema public to postgres, anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to postgres, anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to postgres, anon, authenticated, service_role;

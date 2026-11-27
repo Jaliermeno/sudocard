@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import crypto from "crypto";
 import {
@@ -17,14 +18,27 @@ import {
   normalizeGrantCategory,
 } from "@/lib/land-zones";
 
-const DATA_DIR = path.join(process.cwd(), ".data");
-const DATA_FILE = path.join(DATA_DIR, "store.json");
+const IS_SERVERLESS =
+  Boolean(
+    process.env.NETLIFY ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.VERCEL
+  ) || process.cwd().startsWith("/var/task");
+
+const PRIMARY_DATA_DIR = IS_SERVERLESS
+  ? path.join(os.tmpdir(), "emerald-acres-data")
+  : path.join(process.cwd(), ".data");
+const FALLBACK_TMP_DIR = path.join(os.tmpdir(), "emerald-acres-data");
 
 interface LocalStore {
   admin_settings: AdminSettings;
   land_allocations: LandAllocation[];
   transaction_logs?: TransactionLog[];
 }
+
+const globalForStore = globalThis as unknown as {
+  __inMemoryLocalStore?: LocalStore;
+};
 
 const DEFAULT_SETTINGS: AdminSettings = {
   id: 1,
@@ -197,39 +211,69 @@ function getSupabaseClient(): SupabaseClient | null {
   });
 }
 
+function resolveWritableStoreFile(): string | null {
+  for (const dir of [PRIMARY_DATA_DIR, FALLBACK_TMP_DIR]) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      return path.join(dir, "store.json");
+    } catch {
+      // Try next writable directory
+    }
+  }
+  return null;
+}
+
+function getDefaultStore(): LocalStore {
+  if (!globalForStore.__inMemoryLocalStore) {
+    globalForStore.__inMemoryLocalStore = {
+      admin_settings: hydrateSettings(DEFAULT_SETTINGS),
+      land_allocations: [],
+      transaction_logs: [],
+    };
+  }
+  return globalForStore.__inMemoryLocalStore;
+}
+
 function readLocalStore(): LocalStore {
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    const filePath = resolveWritableStoreFile();
+    if (!filePath) {
+      return getDefaultStore();
     }
-    if (!fs.existsSync(DATA_FILE)) {
-      const initial: LocalStore = {
-        admin_settings: hydrateSettings(DEFAULT_SETTINGS),
-        land_allocations: [],
-      };
-      fs.writeFileSync(DATA_FILE, JSON.stringify(initial, null, 2), "utf-8");
+    if (!fs.existsSync(filePath)) {
+      const initial = getDefaultStore();
+      try {
+        fs.writeFileSync(filePath, JSON.stringify(initial, null, 2), "utf-8");
+      } catch {
+        // Ignore write error on read-only FS
+      }
       return initial;
     }
-    const raw = fs.readFileSync(DATA_FILE, "utf-8");
+    const raw = fs.readFileSync(filePath, "utf-8");
     const parsed = JSON.parse(raw) as LocalStore;
     parsed.admin_settings = hydrateSettings(parsed.admin_settings);
     parsed.land_allocations = (parsed.land_allocations || []).map((item) =>
       hydrateAllocation(item, parsed.admin_settings.currency)
     );
+    globalForStore.__inMemoryLocalStore = parsed;
     return parsed;
   } catch {
-    return {
-      admin_settings: hydrateSettings(DEFAULT_SETTINGS),
-      land_allocations: [],
-    };
+    return getDefaultStore();
   }
 }
 
 function writeLocalStore(store: LocalStore): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  globalForStore.__inMemoryLocalStore = store;
+  try {
+    const filePath = resolveWritableStoreFile();
+    if (filePath) {
+      fs.writeFileSync(filePath, JSON.stringify(store, null, 2), "utf-8");
+    }
+  } catch {
+    // Serverless read-only filesystem fallback — kept in memory while Supabase handles persistence
   }
-  fs.writeFileSync(DATA_FILE, JSON.stringify(store, null, 2), "utf-8");
 }
 
 export async function getAdminSettings(): Promise<AdminSettings> {
@@ -422,11 +466,33 @@ export async function createAllocation(input: {
 
   const supabase = getSupabaseClient();
   if (supabase) {
-    const { data, error } = await supabase
+    let payload: Record<string, unknown> = { ...newRecord };
+    let { data, error } = await supabase
       .from("land_allocations")
-      .insert(newRecord)
+      .insert(payload)
       .select("*")
       .single();
+
+    // Auto-retry if a newer migration column (e.g. potential_grant_amount) hasn't been added yet
+    if (error && error.code === "PGRST204" && error.message) {
+      const colMatch = error.message.match(/Could not find the '([^']+)' column/);
+      if (colMatch && colMatch[1] in payload) {
+        const retryPayload = { ...payload };
+        delete retryPayload[colMatch[1]];
+        const retryRes = await supabase
+          .from("land_allocations")
+          .insert(retryPayload)
+          .select("*")
+          .single();
+        data = retryRes.data;
+        error = retryRes.error;
+      }
+    }
+
+    if (error) {
+      console.error("[Supabase createAllocation error]", error.code, error.message);
+    }
+
     if (!error && data) {
       return hydrateAllocation(
         { ...newRecord, ...(data as LandAllocation) },
@@ -474,7 +540,10 @@ export async function listAllocations(): Promise<LandAllocation[]> {
       .from("land_allocations")
       .select("*")
       .order("created_at", { ascending: false });
-    if (!error && data && data.length > 0) {
+    if (error) {
+      console.error("[Supabase listAllocations error]", error.code, error.message);
+    }
+    if (!error && data) {
       const merged = (data as LandAllocation[]).map((item) =>
         hydrateAllocation({
           ...(localMap.get(item.id) || {}),
